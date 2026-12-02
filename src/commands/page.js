@@ -319,30 +319,36 @@ module.exports = function(program) {
         .description('查看文档成员列表')
         .option('--pageId <pageId>', '文档ID（必填）', Number)
         .option('--spaceId <spaceId>', '空间ID（必填）', Number)
+        .option('--includeInherited', '包含继承授权（布尔开关），需要空间管理员权限')
         .action(async (opts) => {
             const config = getConfig();
             if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
             if (!opts.pageId || !opts.spaceId) { console.log('--pageId 和 --spaceId 不能为空'); return; }
-            const params = buildParams(opts, ['spaceId'], { moduleId: 'pageId' });
+            const params = buildParams(opts, ['moduleId', 'spaceId', 'includeInherited'], { moduleId: 'pageId' });
             params.moduleType = 2;
             try { printResult(await request(config, '/openApi/v1/spaceAuth/list', params)); }
             catch (err) { handleError(err); }
         });
 
     cmd.command('member-add')
-        .description('添加文档成员')
+        .description('添加或更新文档成员授权')
         .option('--pageId <pageId>', '文档ID（必填）', Number)
         .option('--userIds <userIds>', '用户ID，多个逗号分隔')
         .option('--departmentIds <ids>', '部门ID，多个逗号分隔')
-        .option('--roleType <roleType>', '角色 5=协作者 6=查看者（必填）', Number)
+        .option('--groupId <id>', '群组ID', Number)
+        .option('--groupAuthId <id>', '修改已有群组授权时填写成员列表中的记录id，须同时传groupId', Number)
+        .option('--roleType <roleType>', '角色 5=协作者 6=查看者 7=禁止访问（必填）', Number)
+        .option('--allowDownload <v>', '下载权限 0=沿用空间设置 1=允许 2=禁止；仅协作者和查看者生效，不填时新建默认0、更新保留原值', Number)
         .option('--includeChildren <v>', '是否包含子部门 0=否 1=是', Number)
-        .option('--includeChildrenPage <v>', '是否包含子文档 0=否 1=是', Number)
+        .option('--includeChildrenPage <v>', '是否包含子文档 0=否 1=是；禁止访问始终包含子文档', Number)
         .option('--expirationTime <expirationTime>', '有效期限，格式：yyyy-MM-dd HH:mm:ss，不填则永久有效')
         .action(async (opts) => {
             const config = getConfig();
             if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
             if (!opts.pageId || !opts.roleType) { console.log('--pageId 和 --roleType 不能为空'); return; }
-            const params = buildParams(opts, ['userIds', 'departmentIds', 'pageId', 'roleType', 'includeChildren', 'includeChildrenPage', 'expirationTime']);
+            if (opts.groupAuthId !== undefined && !opts.groupId) { console.log('--groupAuthId 需要同时传 --groupId'); return; }
+            if (!opts.userIds?.trim() && !opts.departmentIds?.trim() && !opts.groupId) { console.log('--userIds、--departmentIds、--groupId 至少填写一个'); return; }
+            const params = buildParams(opts, ['userIds', 'departmentIds', 'groupId', 'groupAuthId', 'pageId', 'roleType', 'allowDownload', 'includeChildren', 'includeChildrenPage', 'expirationTime']);
             try { printResult(await request(config, '/openApi/v1/spaceAuth/addPageAuth', params)); }
             catch (err) { handleError(err); }
         });

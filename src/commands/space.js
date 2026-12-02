@@ -57,29 +57,35 @@ module.exports = function(program) {
     cmd.command('member-list')
         .description('查看空间成员列表')
         .option('--spaceId <spaceId>', '空间ID（必填）', Number)
+        .option('--authType <type>', '成员类型筛选：1=用户 2=部门 3=群组，不填返回全部', Number)
         .action(async (opts) => {
             const config = getConfig();
             if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
             if (!opts.spaceId) { console.log('--spaceId 不能为空'); return; }
-            const params = buildParams(opts, ['moduleId'], { moduleId: 'spaceId' });
+            const params = buildParams(opts, ['moduleId', 'authType'], { moduleId: 'spaceId' });
             params.moduleType = 1;
             try { printResult(await request(config, '/openApi/v1/spaceAuth/list', params)); }
             catch (err) { handleError(err); }
         });
 
     cmd.command('member-add')
-        .description('添加空间成员')
+        .description('添加或更新空间成员授权')
         .option('--spaceId <spaceId>', '空间ID（必填）', Number)
         .option('--userIds <userIds>', '用户ID，多个逗号分隔')
         .option('--departmentIds <ids>', '部门ID，多个逗号分隔')
+        .option('--groupId <id>', '群组ID，群组仅支持角色3或4', Number)
+        .option('--groupAuthId <id>', '修改已有群组授权时填写成员列表中的记录id，须同时传groupId', Number)
         .option('--roleType <roleType>', '角色类型 2=管理员 3=编辑者 4=查看者（必填）', Number)
+        .option('--allowDownload <v>', '下载权限 0=沿用空间设置 1=允许 2=禁止；仅协作者和查看者生效，不填时新建默认0、更新保留原值', Number)
         .option('--includeChildren <v>', '是否包含子部门 0=否 1=是', Number)
         .option('--expirationTime <expirationTime>', '有效期限，格式：yyyy-MM-dd HH:mm:ss，不填则永久有效')
         .action(async (opts) => {
             const config = getConfig();
             if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
             if (!opts.spaceId || !opts.roleType) { console.log('--spaceId 和 --roleType 不能为空'); return; }
-            const params = buildParams(opts, ['spaceId', 'userIds', 'departmentIds', 'roleType', 'includeChildren', 'expirationTime']);
+            if (opts.groupAuthId !== undefined && !opts.groupId) { console.log('--groupAuthId 需要同时传 --groupId'); return; }
+            if (!opts.userIds?.trim() && !opts.departmentIds?.trim() && !opts.groupId) { console.log('--userIds、--departmentIds、--groupId 至少填写一个'); return; }
+            const params = buildParams(opts, ['spaceId', 'userIds', 'departmentIds', 'groupId', 'groupAuthId', 'roleType', 'allowDownload', 'includeChildren', 'expirationTime']);
             try { printResult(await request(config, '/openApi/v1/spaceAuth/addAuth', params)); }
             catch (err) { handleError(err); }
         });

@@ -47,7 +47,7 @@ zy-cli contact <sub>    通讯录
 | `zy-cli space update` | 新增或修改空间 |
 | `zy-cli space share` | 设置空间公开分享 |
 | `zy-cli space member-list` | 查看空间成员 |
-| `zy-cli space member-add` | 添加空间成员 |
+| `zy-cli space member-add` | 添加或更新用户、部门、群组的空间授权 |
 | `zy-cli space member-remove` | 移除空间成员 |
 
 ### page — 文档管理
@@ -65,7 +65,7 @@ zy-cli contact <sub>    通讯录
 | `zy-cli page copy` | 复制文档到指定目录或空间 |
 | `zy-cli page move` | 迁移文档到指定目录或空间 |
 | `zy-cli page member-list` | 查看文档成员 |
-| `zy-cli page member-add` | 添加文档成员 |
+| `zy-cli page member-add` | 添加或更新用户、部门、群组的文档授权 |
 | `zy-cli page member-remove` | 移除文档成员 |
 
 ### stats — 数据统计
@@ -95,6 +95,38 @@ zy-cli stats user-trend --spaceId 1 --userId 1 --startDt 20261101 --endDt 202611
 |------|------|
 | `zy-cli contact search-user` | 按姓名/账号/邮箱/手机号搜索用户 |
 | `zy-cli contact search-dept` | 按部门名模糊搜索部门 |
+| `zy-cli contact group-list` | 查询当前用户可访问的群组，支持名称、范围和分页筛选 |
+
+### 群组查询与成员授权
+
+群组查询、新增授权参数及继承授权查询需要服务端 **V3.1.5 或更高版本**。
+
+```bash
+# 查询群组，列表位于 data 数组，总数位于顶层 total，记录中的 id 即 groupId
+zy-cli contact group-list --search "研发" --scope all --pageNum 1 --pageSize 10
+
+# 为群组授予空间查看权限，并禁止下载
+zy-cli space member-add --spaceId 21 --groupId 8 --roleType 4 --allowDownload 2
+
+# 修改已有群组授权，groupAuthId 取成员列表中 authType=3 的记录 id
+zy-cli space member-add --spaceId 21 --groupId 8 --groupAuthId 56 --roleType 3 --allowDownload 0
+
+# 授予部门文档查看权限，包含子部门、子文档并允许下载
+zy-cli page member-add --pageId 123 --departmentIds 2 --roleType 6 --includeChildren 1 --includeChildrenPage 1 --allowDownload 1
+
+# 禁止群组访问文档，始终包含子文档
+zy-cli page member-add --pageId 123 --groupId 8 --roleType 7
+
+# 查询空间的群组授权；查询文档的直接及继承授权
+zy-cli space member-list --spaceId 21 --authType 3
+zy-cli page member-list --pageId 123 --spaceId 21 --includeInherited
+```
+
+- `contact group-list` 的 `scope` 为 `all`（全部可访问，默认）、`managed`（我管理的）或 `created`（我创建的）；查询受当前用户的群组可见范围限制。默认第 1 页、每页 10 条，最多 100 条。结果的 `data` 为群组数组，每项包含 `id`、`groupName`、`canManage`，顶层 `total` 为符合条件的群组总数。
+- 成员授权至少传入 `--userIds`、`--departmentIds`、`--groupId` 中的一项。新增群组授权传 `--groupId`，修改已有群组授权还需 `--groupAuthId`，两者须匹配同一条授权记录；成员列表中群组记录的 `authType=3`、`dataId` 为群组 ID。
+- 空间角色为 `2=管理员`、`3=协作者`、`4=查看者`，群组仅支持 3、4。文档角色为 `5=协作者`、`6=查看者`、`7=禁止访问`，禁止访问始终包含子文档。
+- `--allowDownload` 为 `0=沿用空间设置`、`1=允许`、`2=禁止`，仅对协作者和查看者生效；不传时新建默认 0，更新保留原值。`--includeChildren` 表示部门授权包含子部门，文档另用 `--includeChildrenPage` 控制子文档。
+- `--expirationTime "yyyy-MM-dd HH:mm:ss"` 设置授权有效期，不传为永久有效。`--includeInherited` 是包含继承授权的布尔开关，需要空间管理员权限。继承授权应修改或删除其来源记录。
 
 ## 使用示例
 
