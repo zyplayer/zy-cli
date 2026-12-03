@@ -160,11 +160,13 @@ zy-cli page rename --id 123 --name "新版部署指南"
 zy-cli page publish --id 123
 ```
 
-`--fromEdit` 是读取待发布内容的布尔开关，引用文档不支持编辑态读取。修改文档前先读取最新草稿，CLI 保存前会自动获取编辑版本号。更新时必须指定 `--file`，空文件表示清空正文；API 文档的非空文件仍须符合编辑器 JSON 格式。`page publish` 发布待发布内容，`page share` 设置公开分享。
+`--fromEdit` 是读取待发布内容的布尔开关，引用文档不支持编辑态读取。修改文档前先读取最新草稿，更新时必须通过 `--editVersion` 传入该次详情返回的 `data.wikiPage.editVersion`；版本冲突时先重新读取正文并合并修改，再用新版本提交，不能只换版本号重试。更新时必须指定 `--file`，空文件表示清空正文；API 文档的非空文件仍须符合编辑器 JSON 格式。`page publish` 发布待发布内容，`page share` 设置公开分享。
 
 `space detail` 复用空间列表接口按 ID 查询，返回完整空间信息；`space list` 的 ID、名称及角色筛选可以组合使用。`--authType` 为字符串，`manager` 筛选当前用户是空间管理员的空间，`editor` 筛选当前用户是协作者或管理员的空间，不传则不限制角色。
 
 ## 使用示例
+
+更新示例中的 `--editVersion 5` 须替换为读取待修改正文时的实际版本。`sync-dir` 沿用同步开始时目录返回的版本，冲突时记录失败，不会自动获取新版本覆盖。
 
 ```bash
 # ===== 空间管理 =====
@@ -211,7 +213,7 @@ zy-cli page detail --id 123
 zy-cli page update --spaceId 21 --name "新文档" --editorType 2 --file ./doc.md
 
 # 修改文档
-zy-cli page update --id 123 --spaceId 21 --name "修改后标题" --editorType 2 --file ./doc.md
+zy-cli page update --id 123 --editVersion 5 --spaceId 21 --name "修改后标题" --editorType 2 --file ./doc.md
 
 # 新增 API 接口文档（文件为 API 编辑器的 JSON 正文）
 zy-cli page update --spaceId 21 --name "更新用户资料" --editorType 6 --file ./update-user.api.json

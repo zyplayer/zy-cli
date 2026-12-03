@@ -47,6 +47,7 @@ module.exports = function(program) {
     cmd.command('update')
         .description('新增或修改文档（含 API 接口文档，HTML/Markdown 中的图片将自动上传替换）')
         .option('--id <id>', '文档ID，有值为修改，无值为新增', Number)
+        .option('--editVersion <version>', '更新时必填，使用 page detail --fromEdit 返回的 data.wikiPage.editVersion', Number)
         .option('--spaceId <spaceId>', '空间ID（必填）', Number)
         .option('--name <name>', '文档名（必填）')
         .option('--parentId <parentId>', '父文档ID', Number)
@@ -60,8 +61,10 @@ module.exports = function(program) {
             const config = getConfig();
             if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
             if (!opts.spaceId || !opts.name) { console.log('--spaceId 和 --name 不能为空'); return; }
-            const result = await updatePage(config, opts);
-            if (result) printResult(result);
+            try {
+                const result = await updatePage(config, opts);
+                if (result) printResult(result);
+            } catch (err) { handleError(err); process.exitCode = 1; }
         });
 
     cmd.command('sync-dir')
@@ -125,6 +128,8 @@ module.exports = function(program) {
                     });
                     const pageOpts = {
                         id: existedPage && existedPage.id,
+                        // 使用同步开始时读取的目录版本，处理过程中不刷新版本。
+                        editVersion: existedPage && existedPage.editVersion,
                         spaceId: opts.spaceId,
                         parentId: targetParentId,
                         name: name,
@@ -381,6 +386,9 @@ module.exports = function(program) {
 
 // 新增或修改文档的共用实现，page update 和 sync-dir 都走这里
 async function updatePage(config, opts) {
+    if (opts.id && (!Number.isInteger(opts.editVersion) || opts.editVersion < 1 || opts.editVersion > 2147483647)) {
+        throw new Error('更新文档时必须传入有效的 --editVersion，请先通过 page detail --fromEdit 读取正文和版本，修改后使用原版本提交');
+    }
     // 读取内容：--file 优先
     let content = '';
     let fileDir = null;
@@ -439,6 +447,8 @@ async function updatePage(config, opts) {
                     return;
                 }
                 pageId = createResult.data.id;
+                // 首次创建含图片文档时，后续保存沿用创建结果中的版本。
+                opts.editVersion = createResult.data.editVersion;
                 console.log('文档已创建, ID: ' + pageId);
             }
             // 第一步：本地+data 同步处理（不占并发位），远程图片并行下载
@@ -510,12 +520,8 @@ async function updatePage(config, opts) {
     if (opts.editorType === 1) {
         preview = stripHtml(content);
     }
-    if (opts.id) {
-        opts.editVersion = await fetchEditVersion(config, opts.id);
-        if (opts.editVersion === undefined) {
-            console.log('获取文档版本号失败，无法更新文档');
-            return;
-        }
+    if (opts.id && (!Number.isInteger(opts.editVersion) || opts.editVersion < 1)) {
+        throw new Error('未取得新建文档的编辑版本，无法保存正文');
     }
     const params = buildParams(opts, ['id', 'name', 'spaceId', 'parentId', 'editorType', 'editVersion', 'quotePageId', 'quoteSpaceId']);
     params.content = content;
@@ -592,19 +598,6 @@ function flattenTree(data) {
     }
     walk(data, 0, '');
     return list;
-}
-
-async function fetchEditVersion(config, pageId) {
-    let detailResult;
-    try {
-        detailResult = await request(config, '/openApi/v1/space/page/detail', { id: pageId, fromEdit: true });
-    } catch (err) {
-        handleError(err);
-        return undefined;
-    }
-    return detailResult && detailResult.data && detailResult.data.wikiPage
-        ? detailResult.data.wikiPage.editVersion
-        : undefined;
 }
 
 function listMatchedFiles(rootDir, pattern) {
