@@ -8,14 +8,35 @@ module.exports = function(program) {
 
     cmd.command('list')
         .description('查看空间列表')
-        .action(async () => {
+        .option('--id <id>', '按空间ID筛选', Number)
+        .option('--name <name>', '空间名称，模糊搜索')
+        .option('--authType <type>', '当前用户角色筛选：manager=空间管理员，editor=空间协作者或管理员；不填则不限制角色')
+        .action(async (opts) => {
             const config = getConfig();
             const fields = [
                     'id', 'name', 'type', 'spaceExplain', 'openDoc', 'versionControl', 'releaseControl', 'aiSyncEnable',
                     'uuid', 'favorite', 'isManager', 'isEditor'
             ];
             if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
-            try { printResult(await request(config, '/openApi/v1/space/list'), fields); }
+            // 列表与详情共用开放接口，角色筛选由空间业务处理。
+            const params = buildParams(opts, ['id', 'name', 'authType']);
+            try { printResult(await request(config, '/openApi/v1/space/list', params), fields); }
+            catch (err) { handleError(err); }
+        });
+
+    cmd.command('detail')
+        .description('查看空间详情')
+        .requiredOption('--id <id>', '空间ID', Number)
+        .action(async (opts) => {
+            // 通过列表接口按 ID 查询，保留完整空间信息。
+            const config = getConfig();
+            if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
+            try {
+                // 列表只会返回当前用户有权访问的目标空间。
+                const result = await request(config, '/openApi/v1/space/list', { id: opts.id });
+                if (Array.isArray(result.data)) result.data = result.data[0] || null;
+                printResult(result);
+            }
             catch (err) { handleError(err); }
         });
 
@@ -25,13 +46,13 @@ module.exports = function(program) {
         .option('--name <name>', '空间名（必填）')
         .option('--type <type>', '空间公开范围 1=所有登录用户可见 2=仅空间成员可见', Number)
         .option('--explain <explain>', '空间描述')
-        .option('--chargeUserId <uid>', '负责人ID', Number)
+        .option('--ownerUserId <uid>', '负责人ID，新建时不填默认当前用户，修改时不填保留原负责人', Number)
         .action(async (opts) => {
             const config = getConfig();
             if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
             if (!opts.name) { console.log('--name 不能为空'); return; }
             const params = buildParams(opts, ['id', 'name', 'type', 'spaceExplain', 'chargeUserId'],
-                { spaceExplain: 'explain', viewerAllowedExport: 'viewerExport' });
+                { spaceExplain: 'explain', chargeUserId: 'ownerUserId' });
             try { printResult(await request(config, '/openApi/v1/space/update', params)); }
             catch (err) { handleError(err); }
         });

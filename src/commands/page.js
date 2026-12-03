@@ -53,7 +53,7 @@ module.exports = function(program) {
         // 给cli用的这几种类型就够用了
         // 0=文件夹 1=HTML 2=Markdown 3=表格 4=大纲 5=原始文件 6=API 7=思维导图 8=drawio 9=univer表格 10=引用 11=Excalidraw 12=页面搭建
         .option('--editorType <editorType>', '编辑类型（必填） 0=文件夹 1=HTML 2=Markdown 6=API 接口文档 10=引用文档', Number)
-        .option('--file <file>', '文档内容的文件路径，为空则会清除文档原有内容（必填）')
+        .option('--file <file>', '正文文件路径；更新时必填，空文件可清空正文')
         .option('--quotePageId <quotePageId>', '引用源文档ID，创建引用文档（editorType=10）时使用', Number)
         .option('--quoteSpaceId <quoteSpaceId>', '引用源文档所在空间ID（与quotePageId配合使用）', Number)
         .action(async (opts) => {
@@ -184,7 +184,7 @@ module.exports = function(program) {
             catch (err) { handleError(err); }
         });
 
-    cmd.command('update-title')
+    cmd.command('rename')
         .description('修改文档标题')
         .option('--id <id>', '文档ID（必填）', Number)
         .option('--name <name>', '新标题（必填）')
@@ -200,12 +200,25 @@ module.exports = function(program) {
     cmd.command('detail')
         .description('获取文档内容和详情')
         .option('--id <id>', '文档ID（必填）', Number)
+        .option('--fromEdit', '读取待发布内容（布尔开关），需要编辑权限')
+        .option('--accessPassword <password>', '文档访问密码')
         .action(async (opts) => {
             const config = getConfig();
             if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
             if (!opts.id) { console.log('--id 不能为空'); return; }
-            const params = buildParams(opts, ['id']);
+            const params = buildParams(opts, ['id', 'fromEdit', 'accessPassword']);
             try { printResult(await request(config, '/openApi/v1/space/page/detail', params)); }
+            catch (err) { handleError(err); }
+        });
+
+    cmd.command('publish')
+        .description('发布文档的待发布内容')
+        .requiredOption('--id <id>', '文档ID', Number)
+        .action(async (opts) => {
+            // 发布操作与公开分享分别执行。
+            const config = getConfig();
+            if (!config.url) { console.log('未配置知识库连接信息，请先执行 zy-cli config init'); return; }
+            try { printResult(await request(config, '/openApi/v1/space/page/release', { id: opts.id })); }
             catch (err) { handleError(err); }
         });
 
@@ -379,12 +392,12 @@ async function updatePage(config, opts) {
         }
         catch (e) { console.log('读取文件失败: ' + e.message); return; }
     }
-    if ((opts.id || opts.editorType === 6) && !content) {
-        console.log('--file 参数或文件中的内容不能为空');
+    if (opts.id && !opts.file) {
+        console.log('更新文档时 --file 不能为空');
         return;
     }
     let apiPreview;
-    if (opts.editorType === 6) {
+    if (opts.editorType === 6 && content) {
         try {
             apiPreview = buildApiDocumentPreview(content);
         } catch (err) {
@@ -584,7 +597,7 @@ function flattenTree(data) {
 async function fetchEditVersion(config, pageId) {
     let detailResult;
     try {
-        detailResult = await request(config, '/openApi/v1/space/page/detail', { id: pageId });
+        detailResult = await request(config, '/openApi/v1/space/page/detail', { id: pageId, fromEdit: true });
     } catch (err) {
         handleError(err);
         return undefined;

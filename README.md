@@ -43,7 +43,8 @@ zy-cli contact <sub>    通讯录
 
 | 命令 | 说明 |
 |------|------|
-| `zy-cli space list` | 查看有权限的空间列表 |
+| `zy-cli space list` | 查看有权限的空间列表，支持 `--id`、`--name` 名称模糊搜索及 `--authType` 角色筛选 |
+| `zy-cli space detail` | 查看单个空间的负责人、控制规则和当前用户角色等详情 |
 | `zy-cli space update` | 新增或修改空间 |
 | `zy-cli space share` | 设置空间公开分享 |
 | `zy-cli space member-list` | 查看空间成员 |
@@ -57,6 +58,8 @@ zy-cli contact <sub>    通讯录
 | `zy-cli page list` | 查看空间文档列表 |
 | `zy-cli page search` | 全文搜索文档 |
 | `zy-cli page detail` | 获取文档内容与详情 |
+| `zy-cli page rename` | 修改文档或目录名称 |
+| `zy-cli page publish` | 发布文档的待发布内容 |
 | `zy-cli page update` | 新增或修改文档 |
 | `zy-cli page sync-dir` | 批量同步目录中的 Markdown/HTML 文档 |
 | `zy-cli page upload` | 上传文件到文档库 |
@@ -127,6 +130,39 @@ zy-cli page member-list --pageId 123 --spaceId 21 --includeInherited
 - 空间角色为 `2=管理员`、`3=协作者`、`4=查看者`，群组仅支持 3、4。文档角色为 `5=协作者`、`6=查看者`、`7=禁止访问`，禁止访问始终包含子文档。
 - `--allowDownload` 为 `0=沿用空间设置`、`1=允许`、`2=禁止`，仅对协作者和查看者生效；不传时新建默认 0，更新保留原值。`--includeChildren` 表示部门授权包含子部门，文档另用 `--includeChildrenPage` 控制子文档。
 - `--expirationTime "yyyy-MM-dd HH:mm:ss"` 设置授权有效期，不传为永久有效。`--includeInherited` 是包含继承授权的布尔开关，需要空间管理员权限。继承授权应修改或删除其来源记录。
+
+### 空间详情、草稿和发布
+
+以下新增能力需要服务端 **V3.1.5 或更高版本**。
+
+```bash
+# 查询空间详情
+zy-cli space detail --id 21
+
+# 按ID筛选空间；按名称模糊搜索
+zy-cli space list --id 21
+zy-cli space list --name "研发"
+
+# 只查询当前用户可协作或管理的空间
+zy-cli space list --authType editor
+
+# 创建空间时指定负责人；不指定则使用当前用户
+zy-cli space update --name "研发知识库" --type 2 --ownerUserId 1001
+
+# 读取最新待发布正文，需要编辑权限
+zy-cli page detail --id 123 --fromEdit
+
+# 按需提供文档访问密码
+zy-cli page detail --id 123 --accessPassword "访问密码"
+
+# 修改名称；发布待发布内容
+zy-cli page rename --id 123 --name "新版部署指南"
+zy-cli page publish --id 123
+```
+
+`--fromEdit` 是读取待发布内容的布尔开关，引用文档不支持编辑态读取。修改文档前先读取最新草稿，CLI 保存前会自动获取编辑版本号。更新时必须指定 `--file`，空文件表示清空正文；API 文档的非空文件仍须符合编辑器 JSON 格式。`page publish` 发布待发布内容，`page share` 设置公开分享。
+
+`space detail` 复用空间列表接口按 ID 查询，返回完整空间信息；`space list` 的 ID、名称及角色筛选可以组合使用。`--authType` 为字符串，`manager` 筛选当前用户是空间管理员的空间，`editor` 筛选当前用户是协作者或管理员的空间，不传则不限制角色。
 
 ## 使用示例
 
