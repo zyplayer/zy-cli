@@ -149,7 +149,7 @@ zy-cli space list --authType editor
 # 创建空间时指定负责人；不指定则使用当前用户
 zy-cli space update --name "研发知识库" --type 2 --ownerUserId 1001
 
-# 读取最新待发布正文，需要编辑权限
+# 读取最新编辑原文和版本，需要编辑权限
 zy-cli page detail --id 123 --fromEdit
 
 # 按需提供文档访问密码
@@ -160,7 +160,9 @@ zy-cli page rename --id 123 --name "新版部署指南"
 zy-cli page publish --id 123
 ```
 
-`--fromEdit` 是读取待发布内容的布尔开关，引用文档不支持编辑态读取。修改文档前先读取最新草稿，更新时必须通过 `--editVersion` 传入该次详情返回的 `data.wikiPage.editVersion`；版本冲突时先重新读取正文并合并修改，再用新版本提交，不能只换版本号重试。更新时必须指定 `--file`，空文件表示清空正文；API 文档的非空文件仍须符合编辑器 JSON 格式。`page publish` 发布待发布内容，`page share` 设置公开分享。
+`page detail` 默认在 `data.content` 中返回适合 AI 阅读的正文，例如将富文本转为 Markdown。保存或发布后，阅读正文可能稍后才更新。
+
+修改文档前使用布尔开关 `--fromEdit` 读取最新编辑原文，包含尚未发布的修改。引用文档不支持编辑态读取。更新时必须通过 `--editVersion` 传入该次详情返回的 `data.wikiPage.editVersion`。版本冲突时先重新读取正文并合并修改，再用新版本提交，不能只换版本号重试。更新时必须指定 `--file`，空文件表示清空正文，API 文档的非空文件仍须符合编辑器 JSON 格式。`page publish` 发布待发布内容，`page share` 设置公开分享。
 
 `space detail` 复用空间列表接口按 ID 查询，返回完整空间信息；`space list` 的 ID、名称及角色筛选可以组合使用。`--authType` 为字符串，`manager` 筛选当前用户是空间管理员的空间，`editor` 筛选当前用户是协作者或管理员的空间，不传则不限制角色。
 
@@ -206,7 +208,7 @@ zy-cli page search --keywords 部署
 # 搜索指定空间下的文档
 zy-cli page search --spaceId 21 --keywords API 文档 --pageSize 50
 
-# 获取文档详情（含完整内容）
+# 获取文档详情和阅读正文
 zy-cli page detail --id 123
 
 # 新增 Markdown 文档（通过文件传入内容）

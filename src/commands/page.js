@@ -203,9 +203,9 @@ module.exports = function(program) {
         });
 
     cmd.command('detail')
-        .description('获取文档内容和详情')
+        .description('获取文档详情，默认返回适合 AI 阅读的正文')
         .option('--id <id>', '文档ID（必填）', Number)
-        .option('--fromEdit', '读取待发布内容（布尔开关），需要编辑权限')
+        .option('--fromEdit', '读取最新编辑原文和版本，含待发布修改（布尔开关），需要编辑权限')
         .option('--accessPassword <password>', '文档访问密码')
         .action(async (opts) => {
             const config = getConfig();
